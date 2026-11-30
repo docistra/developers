@@ -1,37 +1,28 @@
-> **First-time setup**: Customize this file for your project. Prompt the user to customize this file for their project.
-> If you can run shell commands, run `mint instructions` before any Mintlify task. It prints current guidance for this CLI version. Check it before:
-> - building automations, CI, or scripts for these docs (Mintlify has built-in automations, Autopilot, and CI checks)
-> - changing who can read the docs, publishing, custom domains, or AI and agent features (MCP, llms.txt, skill.md, assistant)
->
-> If `mint` is not installed or says "Unknown command", run `npx mint@latest instructions`.
-> For broader Mintlify product knowledge, install the Mintlify skill: `npx skills add https://mintlify.com/docs`
-
 # Documentation project instructions
 
 ## About this project
 
-- This is a documentation site built on [Mintlify](https://mintlify.com)
-- Pages are MDX files with YAML frontmatter
-- Configuration lives in `docs.json`
-- Use the Mintlify MCP server, `https://mcp.mintlify.com`, to edit content and settings via MCP
-- Use the Mintlify docs MCP server, `https://www.mintlify.com/docs/mcp`, to query information about using Mintlify via MCP
+- The public developer docs for the Docistra API, built on [Mintlify](https://mintlify.com), served at https://developers.docistra.com
+- Pages are MDX files with YAML frontmatter; configuration lives in `docs.json`
+- The API reference tab is generated from `openapi.json`. Keep it in step with the app's `/api/v1` routes (`docistra-app/src/app/api/v1`, `src/lib/public-api`)
+- Before Mintlify-specific work, run `npx mint@latest instructions` for current CLI guidance
 
 ## Terminology
 
-{/* Add product-specific terms and preferred usage */}
-{/* Example: Use "workspace" not "project", "member" not "user" */}
+- Docistra, never Kashfy
+- "Clinic" or "organization" for the tenant, "API key", "webhook endpoint", "master record"
+- Docistra screens are named as the app shows them: **Settings > Integrations > API**
 
 ## Style preferences
 
-{/* Add any project-specific style rules below */}
-
+- No em dashes: use a hyphen or rewrite the sentence
 - Use active voice and second person ("you")
-- Keep sentences concise — one idea per sentence
+- Keep sentences concise, one idea per sentence
 - Use sentence case for headings
 - Bold for UI elements: Click **Settings**
 - Code formatting for file names, commands, paths, and code references
 
 ## Content boundaries
 
-{/* Define what should and shouldn't be documented */}
-{/* Example: Don't document internal admin features */}
+- Only what an outside developer needs to integrate. No internal tables, jobs or admin pages.
+- Search engines stay out (`seo.metatags.robots: noindex` in `docs.json`). Never switch on "Don't index project": it turns `llms.txt` off.

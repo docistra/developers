@@ -1,0 +1,42 @@
+/*
+ * Docistra Sans (the app's body font) as a variable font, every weight from
+ * 100 to 900. docs.json `fonts` registers it for one weight only, so the full
+ * range is declared here and applied to the whole site; code keeps its monospace.
+ */
+@font-face {
+  font-family: "DocistraSans";
+  src: url("/fonts/DocistraSansBody.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --docistra-sans: "DocistraSans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html,
+body,
+h1, h2, h3, h4, h5, h6,
+button,
+input,
+textarea,
+select {
+  font-family: var(--docistra-sans);
+}
+
+code,
+pre,
+kbd,
+samp {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+/* Until the font is in, keep the page from jumping between fallbacks (docistra.js adds the class). */
+html:not(.docistra-font-ready) body {
+  font-synthesis: none;
+}
+
+h1, h2, h3 {
+  letter-spacing: -0.01em;
+}

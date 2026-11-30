@@ -1,0 +1,738 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Docistra API",
+    "version": "1.0.0",
+    "description": "Connect your software to Docistra in both directions. All times are ISO 8601; Docistra's clinics run on Cairo time (Africa/Cairo). Every path {id} takes Docistra's id or `ext:<your id>`."
+  },
+  "servers": [{ "url": "https://docistra.com/api/v1" }],
+  "security": [{ "bearerAuth": [] }],
+  "tags": [
+    { "name": "Organization" },
+    { "name": "Patients" },
+    { "name": "Appointments" },
+    { "name": "Availability" },
+    { "name": "Doctors" },
+    { "name": "Doctor schedule" },
+    { "name": "Branches" },
+    { "name": "Reference data" },
+    { "name": "Webhooks" }
+  ],
+  "paths": {
+    "/me": {
+      "get": {
+        "tags": ["Organization"],
+        "summary": "Check your key",
+        "description": "Returns the organization the API key belongs to.",
+        "operationId": "getMe",
+        "responses": {
+          "200": { "description": "The organization", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Organization" } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/patients": {
+      "get": {
+        "tags": ["Patients"],
+        "summary": "List patients",
+        "operationId": "listPatients",
+        "parameters": [
+          { "name": "phone", "in": "query", "schema": { "type": "string" }, "description": "Any spelling of the number: 01012345678, +201012345678, 201012345678." },
+          { "name": "external_id", "in": "query", "schema": { "type": "string" } },
+          { "name": "updated_since", "in": "query", "schema": { "type": "string", "format": "date-time" }, "description": "Only patients changed at or after this time, oldest change first. Use it to catch up after downtime." },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/Cursor" }
+        ],
+        "responses": {
+          "200": { "description": "A page of patients", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PatientList" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "tags": ["Patients"],
+        "summary": "Create or match a patient",
+        "description": "Never creates a second copy of a person. Matching order: 1. a patient already linked to `external_id`; 2. the same phone and the same name (Arabic or English spelling); 3. the same phone with another name becomes a family member under that phone's holder; 4. otherwise a new patient. A matched patient is updated with the fields you send.",
+        "operationId": "createPatient",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PatientInput" }, "example": { "external_id": "P-10293", "name": "Mona Samy", "phone": "01012345678", "gender": "female", "date_of_birth": "1990-04-12" } } } },
+        "responses": {
+          "200": { "description": "Matched an existing patient (updated)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PatientWrite" } } } },
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PatientWrite" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/patients/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "get": {
+        "tags": ["Patients"],
+        "summary": "Get a patient",
+        "operationId": "getPatient",
+        "responses": {
+          "200": { "description": "The patient", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Patient" } } } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Patients"],
+        "summary": "Update a patient",
+        "description": "Only the fields you send change. Send `null` to clear a field.",
+        "operationId": "updatePatient",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PatientInput" } } } },
+        "responses": {
+          "200": { "description": "The updated patient", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Patient" } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/appointments": {
+      "get": {
+        "tags": ["Appointments"],
+        "summary": "List appointments",
+        "operationId": "listAppointments",
+        "parameters": [
+          { "name": "from", "in": "query", "schema": { "type": "string" }, "description": "A date (YYYY-MM-DD, from the start of that Cairo day) or a date-time." },
+          { "name": "to", "in": "query", "schema": { "type": "string" }, "description": "A date (up to the end of that Cairo day) or a date-time (exclusive)." },
+          { "name": "doctor_id", "in": "query", "schema": { "type": "string" } },
+          { "name": "branch_id", "in": "query", "schema": { "type": "string" } },
+          { "name": "patient_id", "in": "query", "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "schema": { "type": "string" }, "description": "Comma-separated, e.g. reserved,arrived" },
+          { "name": "updated_since", "in": "query", "schema": { "type": "string", "format": "date-time" } },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/Cursor" }
+        ],
+        "responses": {
+          "200": { "description": "A page of appointments", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AppointmentList" } } } }
+        }
+      },
+      "post": {
+        "tags": ["Appointments"],
+        "summary": "Book an appointment",
+        "description": "Runs every booking rule Docistra has: working hours, days off, breaks, clashes, queue days. Send `start` for a timed day or `date` for a queue (walk-in numbers) day. The patient is only messaged when `notify_patient` is true.",
+        "operationId": "createAppointment",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AppointmentCreate" }, "example": { "external_id": "A-55012", "doctor_id": "ext:D-7", "branch_id": "ext:B-1", "start": "2026-12-03T17:30:00+02:00", "patient": { "external_id": "P-10293", "name": "Mona Samy", "phone": "01012345678" }, "notify_patient": true } } } },
+        "responses": {
+          "201": { "description": "Booked", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AppointmentWrite" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/appointments/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "get": {
+        "tags": ["Appointments"],
+        "summary": "Get an appointment",
+        "operationId": "getAppointment",
+        "responses": {
+          "200": { "description": "The appointment", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Appointment" } } } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Appointments"],
+        "summary": "Reschedule or edit an appointment",
+        "description": "Moves a reserved timed appointment in place (same id) when you send `start`, `doctor_id`, `branch_id` or `duration_minutes`; the move is checked like a new booking and the patient is told unless `notify_patient` is false. You can also change `notes` or link `external_id` (for bookings made in Docistra, e.g. by the AI agent).",
+        "operationId": "updateAppointment",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AppointmentUpdate" } } } },
+        "responses": {
+          "200": { "description": "The updated appointment", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AppointmentWrite" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/appointments/{id}/cancel": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "post": {
+        "tags": ["Appointments"],
+        "summary": "Cancel an appointment",
+        "description": "Cancelling twice is safe (`already_cancelled: true`). A paid visit can't be cancelled (409 `paid_locked`). The patient gets a WhatsApp message (a free text when they wrote in the last 23 hours, else the `appointment_cancelled` template), or an SMS when WhatsApp can't reach them, unless `notify_patient` is false.",
+        "operationId": "cancelAppointment",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "reason": { "type": "string", "maxLength": 500 }, "notify_patient": { "type": "boolean", "default": true } } } } } },
+        "responses": {
+          "200": {
+            "description": "Cancelled",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Appointment" }, "already_cancelled": { "type": "boolean" }, "patient_notified": { "$ref": "#/components/schemas/PatientNotified" } } } } }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/appointments/{id}/status": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "post": {
+        "tags": ["Appointments"],
+        "summary": "Change an appointment's status",
+        "description": "`arrived`, `in_progress`, `completed`, `no_show`, or back to `reserved`. Use the cancel endpoint to cancel.",
+        "operationId": "setAppointmentStatus",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["status"], "properties": { "status": { "type": "string", "enum": ["reserved", "arrived", "in_progress", "completed", "no_show"] } } } } } },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Appointment" } } } } } },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/availability": {
+      "get": {
+        "tags": ["Availability"],
+        "summary": "Free slots for a doctor on a day",
+        "operationId": "getAvailability",
+        "parameters": [
+          { "name": "doctor_id", "in": "query", "required": true, "schema": { "type": "string" } },
+          { "name": "date", "in": "query", "required": true, "schema": { "type": "string", "format": "date" } },
+          { "name": "branch_id", "in": "query", "schema": { "type": "string" }, "description": "Defaults to the branch the doctor works at that day." },
+          { "name": "duration_minutes", "in": "query", "schema": { "type": "integer", "minimum": 5, "maximum": 480, "multipleOf": 5 } }
+        ],
+        "responses": {
+          "200": { "description": "Availability", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Availability" } } } } } }
+        }
+      }
+    },
+    "/doctors": {
+      "get": {
+        "tags": ["Doctors"],
+        "summary": "List doctors",
+        "operationId": "listDoctors",
+        "responses": { "200": { "description": "Every doctor", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Doctor" } } } } } } } }
+      },
+      "post": {
+        "tags": ["Doctors"],
+        "summary": "Add a doctor",
+        "description": "Only when your system is the master record (`external_master: true` on /me). Otherwise 403 `docistra_is_master`.",
+        "operationId": "createDoctor",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DoctorInput" } } } },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Doctor" } } } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/doctors/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "get": {
+        "tags": ["Doctors"],
+        "summary": "Get a doctor",
+        "operationId": "getDoctor",
+        "responses": { "200": { "description": "The doctor", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Doctor" } } } } } }, "404": { "$ref": "#/components/responses/NotFound" } }
+      },
+      "patch": {
+        "tags": ["Doctors"],
+        "summary": "Update a doctor",
+        "description": "Every organization may set `external_id`. Other fields only when your system is the master record.",
+        "operationId": "updateDoctor",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DoctorInput" } } } },
+        "responses": { "200": { "description": "Updated", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Doctor" } } } } } }, "403": { "$ref": "#/components/responses/Forbidden" } }
+      }
+    },
+    "/doctors/{id}/hours": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "get": {
+        "tags": ["Doctor schedule"],
+        "summary": "Get weekly hours",
+        "operationId": "getDoctorHours",
+        "responses": { "200": { "description": "Weekly hours per branch", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Hours" } } } } } } }
+      },
+      "put": {
+        "tags": ["Doctor schedule"],
+        "summary": "Replace weekly hours",
+        "description": "Replaces the hours at each listed branch (a branch with no days = not working there). Only when your system is the master record. If the new hours would leave booked patients outside them: 409 `has_booked_patients` with their appointment ids; move or cancel those first.",
+        "operationId": "putDoctorHours",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HoursInput" } } } },
+        "responses": { "200": { "description": "Saved", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Hours" } } } } } }, "409": { "$ref": "#/components/responses/Conflict" } }
+      }
+    },
+    "/doctors/{id}/days/{date}/off": {
+      "parameters": [
+        { "$ref": "#/components/parameters/Id" },
+        { "name": "date", "in": "path", "required": true, "schema": { "type": "string", "format": "date" }, "description": "The Cairo day, YYYY-MM-DD (today or later)." }
+      ],
+      "post": {
+        "tags": ["Doctor schedule"],
+        "summary": "Doctor day off (cancel the day)",
+        "description": "The doctor won't come. The day is closed at the given branch (or every branch), so nobody can book it. With `cancel_bookings` (default) every reserved booking that day is cancelled and each patient is messaged on WhatsApp (SMS when WhatsApp can't reach them). Paid visits are not cancelled and come back in `not_cancelled`. With `cancel_bookings: false` the bookings stay and each patient is asked to pick another time.",
+        "operationId": "doctorDayOff",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "branch_id": { "type": "string", "description": "Leave out for every branch." },
+                  "cancel_bookings": { "type": "boolean", "default": true },
+                  "notify_patient": { "type": "boolean", "default": true },
+                  "reason": { "type": "string", "maxLength": 200 }
+                }
+              },
+              "example": { "reason": "Doctor is sick", "cancel_bookings": true }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Done", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/DayOffResult" } } } } } } }
+      },
+      "delete": {
+        "tags": ["Doctor schedule"],
+        "summary": "Reopen a day",
+        "description": "The day can be booked again. Bookings cancelled by the day off stay cancelled.",
+        "operationId": "doctorDayOn",
+        "parameters": [{ "name": "branch_id", "in": "query", "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "Reopened", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "type": "object", "properties": { "doctor_id": { "type": "string" }, "date": { "type": "string" }, "off": { "type": "boolean" } } } } } } } } }
+      }
+    },
+    "/doctors/{id}/delay": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "post": {
+        "tags": ["Doctor schedule"],
+        "summary": "Doctor running late",
+        "description": "Every reserved timed visit still ahead that day moves later by `minutes`; queue visits keep their number and are only told. Each patient is messaged unless `notify_patient` is false.",
+        "operationId": "doctorDelay",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["minutes"], "properties": { "minutes": { "type": "integer", "minimum": 5, "maximum": 240 }, "date": { "type": "string", "format": "date", "description": "Defaults to today (Cairo)." }, "reason": { "type": "string", "maxLength": 200 }, "notify_patient": { "type": "boolean", "default": true } } } } } },
+        "responses": { "200": { "description": "Done", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/DelayResult" } } } } } } }
+      }
+    },
+    "/branches": {
+      "get": {
+        "tags": ["Branches"],
+        "summary": "List branches",
+        "operationId": "listBranches",
+        "responses": { "200": { "description": "Every branch", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Branch" } } } } } } } }
+      },
+      "post": {
+        "tags": ["Branches"],
+        "summary": "Add a branch",
+        "description": "Only when your system is the master record.",
+        "operationId": "createBranch",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BranchInput" } } } },
+        "responses": { "201": { "description": "Created", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Branch" } } } } } }, "403": { "$ref": "#/components/responses/Forbidden" } }
+      }
+    },
+    "/branches/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "get": {
+        "tags": ["Branches"],
+        "summary": "Get a branch",
+        "operationId": "getBranch",
+        "responses": { "200": { "description": "The branch", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Branch" } } } } } } }
+      },
+      "patch": {
+        "tags": ["Branches"],
+        "summary": "Update a branch",
+        "description": "Every organization may set `external_id`. Other fields only when your system is the master record. Deactivating needs no upcoming bookings there (409 `future_bookings`).",
+        "operationId": "updateBranch",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BranchInput" } } } },
+        "responses": { "200": { "description": "Updated", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Branch" } } } } } } }
+      }
+    },
+    "/areas": {
+      "get": {
+        "tags": ["Reference data"],
+        "summary": "List areas",
+        "description": "Areas (district + governorate) a branch can be in.",
+        "operationId": "listAreas",
+        "parameters": [{ "name": "q", "in": "query", "schema": { "type": "string" }, "description": "Search in Arabic or English" }],
+        "responses": { "200": { "description": "Areas", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Area" } } } } } } } }
+      }
+    },
+    "/specialties": {
+      "get": {
+        "tags": ["Reference data"],
+        "summary": "List specialties",
+        "operationId": "listSpecialties",
+        "responses": { "200": { "description": "Top-level specialties", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Specialty" } } } } } } } }
+      }
+    },
+    "/webhooks": {
+      "get": {
+        "tags": ["Webhooks"],
+        "summary": "Get your webhook endpoint",
+        "description": "Each API key has at most one endpoint.",
+        "operationId": "listWebhooks",
+        "responses": { "200": { "description": "Zero or one endpoint", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/WebhookEndpoint" } } } } } } } }
+      },
+      "post": {
+        "tags": ["Webhooks"],
+        "summary": "Set your webhook endpoint",
+        "description": "Creates the endpoint (201, with its signing `secret`, shown only this once) or updates its url / events / enabled (200).",
+        "operationId": "setWebhook",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "type": "object", "properties": { "url": { "type": "string", "format": "uri", "description": "https only" }, "events": { "type": "array", "items": { "$ref": "#/components/schemas/EventType" }, "description": "Empty or left out = every event." }, "enabled": { "type": "boolean" } } },
+              "example": { "url": "https://his.example.com/docistra/webhooks", "events": [] }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/WebhookEndpoint" } } } } } },
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "allOf": [{ "$ref": "#/components/schemas/WebhookEndpoint" }, { "type": "object", "properties": { "secret": { "type": "string", "example": "whsec_..." } } }] } } } } } }
+        }
+      }
+    },
+    "/webhooks/{id}": {
+      "delete": {
+        "tags": ["Webhooks"],
+        "summary": "Remove your webhook endpoint",
+        "operationId": "deleteWebhook",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "Removed" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      }
+    }
+  },
+  "webhooks": {
+    "event": {
+      "post": {
+        "summary": "Event delivered to your endpoint",
+        "description": "Docistra POSTs one event per request. Check `X-Docistra-Signature`, dedupe on `X-Docistra-Event-Id`, answer 2xx within 10 seconds. Anything else is retried after 1m, 5m, 15m, 1h, 3h, 6h and 12h.",
+        "parameters": [
+          { "name": "X-Docistra-Event", "in": "header", "required": true, "schema": { "$ref": "#/components/schemas/EventType" } },
+          { "name": "X-Docistra-Event-Id", "in": "header", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "X-Docistra-Signature", "in": "header", "required": true, "schema": { "type": "string", "example": "t=1764583200,v1=5f2b..." } }
+        ],
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WebhookEvent" } } } },
+        "responses": { "200": { "description": "Received" } }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer", "description": "Your API key (dk_live_...), from Settings > Integrations > API in Docistra." }
+    },
+    "parameters": {
+      "Id": { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Docistra's id, or `ext:<your id>`." },
+      "IdempotencyKey": { "name": "Idempotency-Key", "in": "header", "schema": { "type": "string", "maxLength": 255 }, "description": "A unique value (e.g. a UUID) per operation. A retry with the same key returns the first response for 24 hours." },
+      "Limit": { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 50 } },
+      "Cursor": { "name": "cursor", "in": "query", "schema": { "type": "string" }, "description": "`next_cursor` from the previous page." }
+    },
+    "responses": {
+      "BadRequest": { "description": "Invalid input", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "Unauthorized": { "description": "Missing, wrong or revoked key", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "Forbidden": { "description": "API access not approved, or a write reserved for master-record organizations", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "NotFound": { "description": "Not found in this organization", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "Conflict": { "description": "The request clashes with the current state (slot taken, already linked, paid visit, ...)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": { "error": { "type": "string", "example": "slot_taken" } },
+        "additionalProperties": true
+      },
+      "Organization": {
+        "type": "object",
+        "properties": {
+          "object": { "const": "organization" },
+          "id": { "type": "string", "format": "uuid" },
+          "name_ar": { "type": ["string", "null"] },
+          "name_en": { "type": ["string", "null"] },
+          "slug": { "type": ["string", "null"] },
+          "external_master": { "type": "boolean", "description": "true: your system is the master record, so doctors, branches and hours can be written through the API." }
+        }
+      },
+      "Patient": {
+        "type": "object",
+        "properties": {
+          "object": { "const": "patient" },
+          "id": { "type": "string", "format": "uuid" },
+          "external_id": { "type": ["string", "null"] },
+          "name": { "type": ["string", "null"] },
+          "phone": { "type": ["string", "null"], "example": "+201012345678" },
+          "contact_phone": { "type": ["string", "null"] },
+          "gender": { "type": ["string", "null"], "enum": ["male", "female", "other", null] },
+          "date_of_birth": { "type": ["string", "null"], "format": "date" },
+          "age": { "type": ["integer", "null"] },
+          "address": { "type": ["string", "null"] },
+          "nationality": { "type": ["string", "null"], "description": "ISO 3166-1 alpha-2", "example": "EG" },
+          "file_number": { "type": ["string", "null"] },
+          "holder_id": { "type": ["string", "null"], "description": "Set on a family member: the patient whose phone they use." },
+          "relationship": { "type": ["string", "null"] },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "PatientInput": {
+        "type": "object",
+        "properties": {
+          "external_id": { "type": ["string", "null"], "maxLength": 200 },
+          "name": { "type": "string", "maxLength": 200, "description": "Required on create." },
+          "phone": { "type": ["string", "null"], "description": "Egyptian mobile in any spelling, or an international number starting with + or 00." },
+          "contact_phone": { "type": ["string", "null"] },
+          "gender": { "type": ["string", "null"], "enum": ["male", "female", null] },
+          "date_of_birth": { "type": ["string", "null"], "format": "date" },
+          "age": { "type": ["integer", "null"], "minimum": 0, "maximum": 130 },
+          "address": { "type": ["string", "null"], "maxLength": 500 },
+          "nationality": { "type": ["string", "null"], "description": "Country code or name, e.g. EG / Egypt / مصر" },
+          "file_number": { "type": ["string", "null"], "maxLength": 30 },
+          "holder_id": { "type": "string", "description": "Create as a family member of this patient (create only)." },
+          "relationship": { "type": ["string", "null"], "enum": ["son", "daughter", "wife", "husband", "father", "mother", "brother", "sister", "grandson", "granddaughter", "grandfather", "grandmother", "other", null] }
+        }
+      },
+      "PatientWrite": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Patient" }, "created": { "type": "boolean" } } },
+      "PatientList": { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Patient" } }, "next_cursor": { "type": ["string", "null"] } } },
+      "Appointment": {
+        "type": "object",
+        "properties": {
+          "object": { "const": "appointment" },
+          "id": { "type": "string", "format": "uuid" },
+          "external_id": { "type": ["string", "null"] },
+          "status": { "type": "string", "enum": ["reserved", "arrived", "in_progress", "completed", "cancelled", "no_show"] },
+          "type": { "type": "string", "enum": ["reservation", "recheck"], "description": "recheck = a follow-up visit" },
+          "patient_id": { "type": "string" },
+          "patient_external_id": { "type": ["string", "null"] },
+          "doctor_id": { "type": "string" },
+          "doctor_external_id": { "type": ["string", "null"] },
+          "branch_id": { "type": ["string", "null"] },
+          "branch_external_id": { "type": ["string", "null"] },
+          "start": { "type": "string", "format": "date-time" },
+          "end": { "type": ["string", "null"], "format": "date-time" },
+          "queue_number": { "type": ["integer", "null"], "description": "Set on a queue day instead of a time." },
+          "source": { "type": ["string", "null"], "description": "Where it was booked: api, ai_chat (the AI agent), booking_page, staff, ..." },
+          "notes": { "type": ["string", "null"] },
+          "cancel_reason": { "type": ["string", "null"] },
+          "rescheduled_from_id": { "type": ["string", "null"] },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "AppointmentCreate": {
+        "type": "object",
+        "required": ["doctor_id"],
+        "properties": {
+          "external_id": { "type": "string", "maxLength": 200 },
+          "patient_id": { "type": "string", "description": "An existing patient. Or send `patient`." },
+          "patient": { "$ref": "#/components/schemas/PatientInput" },
+          "doctor_id": { "type": "string" },
+          "branch_id": { "type": "string", "description": "Defaults to where the doctor works that day." },
+          "start": { "type": "string", "format": "date-time", "description": "Timed day." },
+          "date": { "type": "string", "format": "date", "description": "Queue day (walk-in numbers)." },
+          "duration_minutes": { "type": "integer", "minimum": 5, "maximum": 480, "multipleOf": 5, "description": "Defaults to the doctor's session length." },
+          "type": { "type": "string", "enum": ["reservation", "follow_up"], "default": "reservation" },
+          "notes": { "type": "string", "maxLength": 2000 },
+          "notify_patient": { "type": "boolean", "default": false, "description": "Send the booking confirmation on WhatsApp / SMS." },
+          "enforce_schedule": { "type": "boolean", "default": true, "description": "Master-record organizations only: false skips the working-hours checks (clashes are still refused)." }
+        }
+      },
+      "AppointmentUpdate": {
+        "type": "object",
+        "properties": {
+          "start": { "type": "string", "format": "date-time" },
+          "doctor_id": { "type": "string" },
+          "branch_id": { "type": "string" },
+          "duration_minutes": { "type": "integer", "minimum": 5, "maximum": 480, "multipleOf": 5 },
+          "notes": { "type": ["string", "null"] },
+          "external_id": { "type": ["string", "null"] },
+          "notify_patient": { "type": "boolean", "default": true },
+          "enforce_schedule": { "type": "boolean", "default": true }
+        }
+      },
+      "AppointmentWrite": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Appointment" }, "patient_notified": { "$ref": "#/components/schemas/PatientNotified" } } },
+      "AppointmentList": { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Appointment" } }, "next_cursor": { "type": ["string", "null"] } } },
+      "PatientNotified": {
+        "type": ["object", "null"],
+        "description": "How the patient was told. null = not asked to.",
+        "properties": {
+          "via": { "type": ["string", "null"], "enum": ["whatsapp_text", "whatsapp_template", "sms", null] },
+          "reason": { "type": ["string", "null"], "description": "Why nothing was sent: no_phone, consent, test_org (the clinic is in test mode), no_channel, ..." }
+        }
+      },
+      "Availability": {
+        "type": "object",
+        "properties": {
+          "doctor_id": { "type": "string" },
+          "date": { "type": "string", "format": "date" },
+          "branch_id": { "type": ["string", "null"] },
+          "duration_minutes": { "type": "integer" },
+          "mode": { "type": "string", "enum": ["time", "queue", "closed"] },
+          "slots": { "type": "array", "items": { "type": "string", "format": "date-time" }, "description": "Free start times (mode time)." },
+          "available": { "type": "boolean", "description": "mode queue" },
+          "next_number": { "type": ["integer", "null"], "description": "mode queue" },
+          "remaining": { "type": ["integer", "null"], "description": "mode queue; null = no limit" },
+          "reason": { "type": "string", "description": "Why the day is closed: off_override, not_working_day, ..." },
+          "week_closed_online": { "type": "boolean", "description": "The clinic closed this week to online booking (the API can still book)." },
+          "day_ended": { "type": "boolean", "description": "Reception ended today's day at this branch." }
+        }
+      },
+      "Doctor": {
+        "type": "object",
+        "properties": {
+          "object": { "const": "doctor" },
+          "id": { "type": "string", "format": "uuid" },
+          "external_id": { "type": ["string", "null"] },
+          "name_ar": { "type": ["string", "null"] },
+          "name_en": { "type": ["string", "null"] },
+          "specialty_id": { "type": ["string", "null"] },
+          "session_minutes": { "type": "integer" },
+          "consultation_price": { "type": ["number", "null"], "description": "EGP" },
+          "follow_up_price": { "type": ["number", "null"], "description": "EGP" },
+          "is_active": { "type": "boolean" }
+        }
+      },
+      "DoctorInput": {
+        "type": "object",
+        "properties": {
+          "external_id": { "type": ["string", "null"] },
+          "name_ar": { "type": ["string", "null"], "description": "Without a title: Docistra adds it." },
+          "name_en": { "type": ["string", "null"] },
+          "specialty_id": { "type": ["string", "null"] },
+          "session_minutes": { "type": "integer", "minimum": 5, "maximum": 480, "multipleOf": 5 },
+          "consultation_price": { "type": ["number", "null"] },
+          "follow_up_price": { "type": ["number", "null"] },
+          "is_active": { "type": "boolean" }
+        }
+      },
+      "HoursInput": {
+        "type": "object",
+        "required": ["branches"],
+        "properties": {
+          "branches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["branch_id"],
+              "properties": {
+                "branch_id": { "type": "string" },
+                "mode": { "type": "string", "enum": ["time", "queue"], "default": "time" },
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["day_of_week", "start", "end"],
+                    "properties": {
+                      "day_of_week": { "type": "integer", "minimum": 0, "maximum": 6, "description": "0 = Sunday ... 6 = Saturday" },
+                      "start": { "type": "string", "example": "16:00" },
+                      "end": { "type": "string", "example": "22:00" },
+                      "max_queue": { "type": "integer", "description": "Queue mode: places per day." }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Hours": {
+        "type": "object",
+        "properties": {
+          "doctor_id": { "type": "string" },
+          "branches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "branch_id": { "type": "string" },
+                "branch_external_id": { "type": ["string", "null"] },
+                "mode": { "type": "string" },
+                "days": { "type": "array", "items": { "type": "object", "properties": { "day_of_week": { "type": "integer" }, "start": { "type": "string" }, "end": { "type": "string" }, "max_queue": { "type": ["integer", "null"] } } } }
+              }
+            }
+          }
+        }
+      },
+      "DayOffResult": {
+        "type": "object",
+        "properties": {
+          "doctor_id": { "type": "string" },
+          "date": { "type": "string", "format": "date" },
+          "branch_ids": { "type": "array", "items": { "type": "string" } },
+          "cancelled": { "type": "array", "items": { "type": "object", "properties": { "appointment_id": { "type": "string" }, "patient_id": { "type": ["string", "null"] }, "patient_notified": { "$ref": "#/components/schemas/PatientNotified" } } } },
+          "not_cancelled": { "type": "array", "items": { "type": "object", "properties": { "appointment_id": { "type": "string" }, "patient_id": { "type": ["string", "null"] }, "error": { "type": "string", "example": "paid_locked" } } } },
+          "kept": { "type": "array", "description": "cancel_bookings: false", "items": { "type": "object", "properties": { "appointment_id": { "type": "string" }, "patient_id": { "type": ["string", "null"] } } } }
+        }
+      },
+      "DelayResult": {
+        "type": "object",
+        "properties": {
+          "doctor_id": { "type": "string" },
+          "date": { "type": "string" },
+          "minutes": { "type": "integer" },
+          "results": { "type": "array", "items": { "type": "object", "properties": { "appointment_id": { "type": "string" }, "moved": { "type": "boolean" }, "error": { "type": "string" }, "patient_notified": { "$ref": "#/components/schemas/PatientNotified" } } } }
+        }
+      },
+      "Branch": {
+        "type": "object",
+        "properties": {
+          "object": { "const": "branch" },
+          "id": { "type": "string", "format": "uuid" },
+          "external_id": { "type": ["string", "null"] },
+          "name_ar": { "type": ["string", "null"] },
+          "name_en": { "type": ["string", "null"] },
+          "street_ar": { "type": ["string", "null"] },
+          "street_en": { "type": ["string", "null"] },
+          "area_id": { "type": ["string", "null"] },
+          "maps_url": { "type": ["string", "null"] },
+          "is_active": { "type": "boolean" }
+        }
+      },
+      "BranchInput": {
+        "type": "object",
+        "properties": {
+          "external_id": { "type": ["string", "null"] },
+          "name_ar": { "type": ["string", "null"] },
+          "name_en": { "type": ["string", "null"] },
+          "street_ar": { "type": ["string", "null"], "description": "Street, or the English one, is required on create." },
+          "street_en": { "type": ["string", "null"] },
+          "area_id": { "type": "string", "description": "From GET /areas. Required on create." },
+          "maps_url": { "type": ["string", "null"], "format": "uri" },
+          "is_active": { "type": "boolean" }
+        }
+      },
+      "Area": { "type": "object", "properties": { "object": { "const": "area" }, "id": { "type": "string" }, "name_ar": { "type": "string" }, "name_en": { "type": "string" }, "governorate": { "type": "string" } } },
+      "Specialty": { "type": "object", "properties": { "object": { "const": "specialty" }, "id": { "type": "string" }, "name_ar": { "type": "string" }, "name_en": { "type": "string" } } },
+      "EventType": {
+        "type": "string",
+        "enum": ["patient.created", "patient.updated", "patient.deleted", "appointment.created", "appointment.rescheduled", "appointment.cancelled", "appointment.status_changed", "doctor.day_off", "doctor.day_on"]
+      },
+      "WebhookEndpoint": {
+        "type": "object",
+        "properties": {
+          "object": { "const": "webhook_endpoint" },
+          "id": { "type": "string" },
+          "url": { "type": "string" },
+          "events": { "type": "array", "items": { "$ref": "#/components/schemas/EventType" } },
+          "enabled": { "type": "boolean" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "last_success_at": { "type": ["string", "null"], "format": "date-time" },
+          "last_failure_at": { "type": ["string", "null"], "format": "date-time" },
+          "consecutive_failures": { "type": "integer" }
+        }
+      },
+      "WebhookEvent": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "description": "Same as X-Docistra-Event-Id; the same on every retry." },
+          "type": { "$ref": "#/components/schemas/EventType" },
+          "created_at": { "type": "string", "format": "date-time", "description": "When the change happened." },
+          "organization_id": { "type": "string" },
+          "data": {
+            "type": "object",
+            "properties": {
+              "object": { "description": "The patient, appointment or doctor as it is when sent (the GET shape).", "oneOf": [{ "$ref": "#/components/schemas/Patient" }, { "$ref": "#/components/schemas/Appointment" }, { "$ref": "#/components/schemas/Doctor" }] },
+              "previous": { "type": "object", "description": "What changed: previous_status, previous_start, previous_end, previous_doctor_id, previous_branch_id; for doctor.day_off / day_on: date, branch_id, reason.", "additionalProperties": true }
+            }
+          }
+        }
+      }
+    }
+  }
+}

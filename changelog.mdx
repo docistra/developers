@@ -1,0 +1,15 @@
+---
+title: "Changelog"
+description: "What changed in the Docistra API."
+---
+
+<Update label="December 2026" description="v1">
+  The first version of the Docistra API.
+
+  - Patients: create or match, update, list, and catch up with `updated_since`.
+  - Appointments: availability, book, move (same id), cancel, status changes.
+  - Doctor schedule: day off with cancellations and patient messages, reopening a day, running late, weekly hours.
+  - Doctors and branches: read and link with `external_id`; create and change them when your system is the master record.
+  - Webhooks for patients, appointments and doctors' days off, signed with HMAC-SHA256 and retried for about a day.
+  - Idempotency keys on every write.
+</Update>

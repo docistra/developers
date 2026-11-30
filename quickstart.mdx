@@ -1,47 +1,64 @@
 ---
 title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+description: "From an approved organization to your first booking."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
-
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
-
-## Prerequisites
-
-Before you begin, you must have:
-
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
-
-## Get started
-
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
-
+  <Step title="Get API access">
+    A clinic owner or admin opens **Settings > Integrations > API** in Docistra and sends the access request. The Docistra team reviews it, and the clinic gets a notification and an email when it's approved.
+  </Step>
+  <Step title="Create a key">
+    On the same page, under **API keys**, name a key (for example, your software's name) and press **Create key**. Copy it right away: it's shown only once. Keep it in an environment variable, never in code.
+  </Step>
+  <Step title="Check the key">
     ```bash
-    npm install your-package
+    curl https://docistra.com/api/v1/me \
+      -H "Authorization: Bearer $DOCISTRA_API_KEY"
+    ```
+    ```json
+    {
+      "data": {
+        "object": "organization",
+        "id": "3ff61703-...",
+        "name_en": "Nour Clinic",
+        "external_master": true
+      }
+    }
+    ```
+    `external_master: true` means your system is the master record for doctors, branches and hours. See [Master record](/concepts/master-record).
+  </Step>
+  <Step title="Link your doctors">
+    List Docistra's doctors and store your id on each one, so you can use your ids from now on.
+    ```bash
+    curl https://docistra.com/api/v1/doctors -H "Authorization: Bearer $DOCISTRA_API_KEY"
+
+    curl -X PATCH https://docistra.com/api/v1/doctors/9b1c...  \
+      -H "Authorization: Bearer $DOCISTRA_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"external_id": "D-7"}'
     ```
   </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
-
+  <Step title="Book an appointment">
     ```bash
-    your-cli init
+    curl -X POST https://docistra.com/api/v1/appointments \
+      -H "Authorization: Bearer $DOCISTRA_API_KEY" \
+      -H "Content-Type: application/json" \
+      -H "Idempotency-Key: 6f1d1c2e-3b8a-4c55-9e0e-2a7f1b9c0d11" \
+      -d '{
+        "external_id": "A-55012",
+        "doctor_id": "ext:D-7",
+        "start": "2026-12-03T17:30:00+02:00",
+        "patient": { "external_id": "P-10293", "name": "Mona Samy", "phone": "01012345678" },
+        "notify_patient": true
+      }'
     ```
+    The patient is created (or matched) and booked in one call, and gets the booking confirmation on WhatsApp.
   </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
-
-    ```bash
-    your-cli start
-    ```
+  <Step title="Listen for changes">
+    Set your webhook URL in **Settings > Integrations > API** (or with `POST /webhooks`) and save the signing secret. Docistra now sends you every patient and appointment change. See [Webhooks](/webhooks/overview).
   </Step>
 </Steps>
 
 <Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
-
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
+  Building with an AI coding agent? After approval, the API page in Docistra has a **Copy prompt** button. It gives the agent this site's [llms.txt](https://developers.docistra.com/llms.txt) and what to build.
 </Tip>
