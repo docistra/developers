@@ -32,23 +32,43 @@
         "groups": [
           {
             "group": "Getting started",
-            "pages": ["index", "quickstart", "authentication"]
+            "pages": [
+              "index",
+              "quickstart",
+              "authentication"
+            ]
           },
           {
             "group": "Working with the API",
-            "pages": ["concepts/external-ids", "concepts/master-record", "concepts/idempotency", "concepts/errors", "concepts/pagination"]
+            "pages": [
+              "concepts/external-ids",
+              "concepts/master-record",
+              "concepts/idempotency",
+              "concepts/errors",
+              "concepts/pagination"
+            ]
           },
           {
             "group": "Webhooks",
-            "pages": ["webhooks/overview", "webhooks/events", "webhooks/verify-signatures"]
+            "pages": [
+              "webhooks/overview",
+              "webhooks/events",
+              "webhooks/verify-signatures"
+            ]
           },
           {
             "group": "Guides",
-            "pages": ["guides/sync-patients", "guides/book-appointments", "guides/doctor-day-off"]
+            "pages": [
+              "guides/sync-patients",
+              "guides/book-appointments",
+              "guides/doctor-day-off"
+            ]
           },
           {
             "group": "More",
-            "pages": ["changelog"]
+            "pages": [
+              "changelog"
+            ]
           }
         ]
       },
@@ -62,7 +82,7 @@
     "links": [
       {
         "label": "Support",
-        "href": "https://wa.me/201042054475"
+        "href": "https://docistra.com/en/support"
       }
     ],
     "primary": {
@@ -72,11 +92,25 @@
     }
   },
   "contextual": {
-    "options": ["copy", "view", "chatgpt", "claude", "perplexity", "mcp", "cursor", "vscode"]
+    "options": [
+      "copy",
+      "view",
+      "chatgpt",
+      "claude",
+      "perplexity",
+      "mcp",
+      "cursor",
+      "vscode"
+    ]
   },
   "footer": {
     "socials": {
-      "website": "https://docistra.com"
+      "website": "https://docistra.com",
+      "linkedin": "https://www.linkedin.com/company/kashfy-ai",
+      "instagram": "https://www.instagram.com/kashfy.ai",
+      "facebook": "https://www.facebook.com/kashfyai",
+      "x": "https://x.com/docistra",
+      "youtube": "https://www.youtube.com/@kashfy-ai"
     }
   }
 }

@@ -3,7 +3,7 @@
 // 1. Loads Docistra Sans through the FontFace API with its full weight range
 //    (100-900) and marks <html> once it's ready, so headings and bold text use
 //    the real weights instead of synthesized ones.
-// 2. Opens links that leave the docs (Docistra's app, WhatsApp support) in a
+// 2. Opens links that leave the docs (Docistra's app, the support page) in a
 //    new tab, so a developer never loses their place in the reference.
 (function () {
   var FONT_URL = "/fonts/DocistraSansBody.woff2";
