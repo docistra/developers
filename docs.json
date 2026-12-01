@@ -8,7 +8,7 @@
     "light": "#2FA593",
     "dark": "#0A5A4F"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "/favicon.ico",
   "fonts": {
     "family": "DocistraSans",
     "source": "/fonts/DocistraSansBody.woff2",
